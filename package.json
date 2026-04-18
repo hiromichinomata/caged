@@ -1,0 +1,19 @@
+{
+  "name": "caged",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "alphaTab AlphaTex examples",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@coderline/alphatab": "^1.8.2"
+  },
+  "devDependencies": {
+    "@coderline/alphatab-vite": "^1.8.2",
+    "vite": "^7.3.2"
+  }
+}
