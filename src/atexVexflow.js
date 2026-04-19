@@ -9,9 +9,11 @@
  * 弦楽器かつト音記号のときだけ五線用 MIDI に +12 する。タブのフレットは実音に対応したまま。
  *
  * 和音記号がある拍は、各音符の右横に**固定ド**（C＝ドの絶対音）を付す（重複音もその都度表示）。
+ * 臨時記号は `Accidental.applyAccidentals`（調は C／AlphaTex に調号がない前提）で付与する。
  */
 
 import {
+  Accidental,
   Annotation,
   AnnotationHorizontalJustify,
   AnnotationVerticalJustify,
@@ -33,6 +35,9 @@ import { importer, model, Settings } from '@coderline/alphatab';
 
 const { ScoreLoader } = importer;
 const { Duration, Clef } = model;
+
+/** AlphaTex に調号がないため。臨時の #/♭/♮ はこれと実際の音名の差から付く。 */
+const ACCIDENTAL_KEY_SIG = 'C';
 
 /** 固定ド表記の文字色（`FretHandFinger` は `draw` 内で `applyStyle` しないためサブクラスで着色） */
 const SOLFEGE_FILL = '#2563eb';
@@ -396,6 +401,7 @@ export async function renderAtexWithVexflow(container, tex) {
         const nv = new Voice(timeStr).setMode(VoiceMode.SOFT).addTickables(stdTickables);
         const tv = new Voice(timeStr).setMode(VoiceMode.SOFT).addTickables(tabTickables);
 
+        Accidental.applyAccidentals([nv], ACCIDENTAL_KEY_SIG);
         new Formatter().joinVoices([nv]).joinVoices([tv]).formatToStave([nv, tv], stave);
 
         stave.setContext(ctx).draw();
@@ -416,6 +422,7 @@ export async function renderAtexWithVexflow(container, tex) {
         continue;
       }
       const vfVoice = new Voice(timeStr).setMode(VoiceMode.SOFT).addTickables(stdTickables);
+      Accidental.applyAccidentals([vfVoice], ACCIDENTAL_KEY_SIG);
       new Formatter().joinVoices([vfVoice]).formatToStave([vfVoice], stave);
       stave.setContext(ctx).draw();
       vfVoice.setContext(ctx).setStave(stave).drawWithStyle();
