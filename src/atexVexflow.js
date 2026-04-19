@@ -336,9 +336,9 @@ function primaryChordLabelForBar(stdBar, stdStaff) {
 export async function renderAtexWithVexflow(container, tex) {
   await document.fonts.ready;
 
-  if (container._vexflowResizeRo) {
-    container._vexflowResizeRo.disconnect();
-    container._vexflowResizeRo = undefined;
+  if (container._vexflowWindowResize) {
+    window.removeEventListener('resize', container._vexflowWindowResize);
+    container._vexflowWindowResize = undefined;
   }
 
   container.innerHTML = '';
@@ -501,15 +501,17 @@ export async function renderAtexWithVexflow(container, tex) {
     }
   }
 
-  if (typeof ResizeObserver !== 'undefined') {
+  // 譜コンテナの ResizeObserver は避ける: `.sheet` に縦スクロールバーが付くと幅が変わり、
+  // スクロールのたびに再描画されて先頭に戻ってしまう。ウィンドウ幅の変更だけ追う。
+  if (typeof window !== 'undefined') {
     let resizeT = 0;
-    const ro = new ResizeObserver(() => {
+    const onWinResize = () => {
       clearTimeout(resizeT);
       resizeT = window.setTimeout(() => {
         void renderAtexWithVexflow(container, tex);
       }, 120);
-    });
-    ro.observe(container);
-    container._vexflowResizeRo = ro;
+    };
+    container._vexflowWindowResize = onWinResize;
+    window.addEventListener('resize', onWinResize);
   }
 }

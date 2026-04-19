@@ -126,8 +126,19 @@ export function renderJpChordRow(container, chords, rowOptions = {}) {
 const ATEX_CHORD_RE =
   /\\chord\s*\(\s*"([^"]*)"\s+((?:x|\d+)\s+(?:x|\d+)\s+(?:x|\d+)\s+(?:x|\d+)\s+(?:x|\d+)\s+(?:x|\d+))\s*\)/gi;
 
-/** `CAGED.atex` 内の `// C major …` より前をオープン、以降を C major CAGED とみなす */
+/** セクション境界（出現順を想定）。`CAGED.atex` のコメント行と揃える */
 const ATEX_CMAJ_SECTION = /\/\/\s*C major\b/i;
+const ATEX_MINOR_OPEN_SECTION = /\/\/\s*Minor open\b/i;
+const ATEX_CMIN_CAGED_SECTION = /\/\/\s*C minor\b/i;
+
+/**
+ * @param {string} tex
+ * @param {RegExp} re
+ */
+function matchIndex(tex, re) {
+  const m = tex.match(re);
+  return m?.index ?? tex.length;
+}
 
 /**
  * @param {string} tex
@@ -157,27 +168,49 @@ function parseChordFretRowsFromAlphaTex(tex) {
 
 /**
  * @param {string} tex
- * @returns {{ open: { name: string, frets: number[] }[], cmaj: { name: string, frets: number[] }[] }}
+ * @returns {{
+ *   openMajor: { name: string, frets: number[] }[],
+ *   cmajorCaged: { name: string, frets: number[] }[],
+ *   minorOpen: { name: string, frets: number[] }[],
+ *   cminorCaged: { name: string, frets: number[] }[]
+ * }}
  */
 export function chordDiagramSectionsFromAlphaTex(tex) {
-  const splitM = tex.match(ATEX_CMAJ_SECTION);
-  const splitPos = splitM?.index ?? tex.length;
-  const open = [];
-  const cmaj = [];
+  let i1 = matchIndex(tex, ATEX_CMAJ_SECTION);
+  let i2 = matchIndex(tex, ATEX_MINOR_OPEN_SECTION);
+  let i3 = matchIndex(tex, ATEX_CMIN_CAGED_SECTION);
+  if (i2 < i1) i2 = i1;
+  if (i3 < i2) i3 = i2;
+
+  const openMajor = [];
+  const cmajorCaged = [];
+  const minorOpen = [];
+  const cminorCaged = [];
   for (const row of parseChordFretRowsFromAlphaTex(tex)) {
     const { index, ...ch } = row;
-    if (index < splitPos) open.push(ch);
-    else cmaj.push(ch);
+    if (index < i1) openMajor.push(ch);
+    else if (index < i2) cmajorCaged.push(ch);
+    else if (index < i3) minorOpen.push(ch);
+    else cminorCaged.push(ch);
   }
-  return { open, cmaj };
+  return { openMajor, cmajorCaged, minorOpen, cminorCaged };
 }
 
-const { open: cagedOpenChordsJp, cmaj: cmajCagedChordsJp } =
-  chordDiagramSectionsFromAlphaTex(cagedAtex);
+const {
+  openMajor: cagedOpenChordsJp,
+  cmajorCaged: cmajCagedChordsJp,
+  minorOpen: minorOpenChordsJp,
+  cminorCaged: cminCagedChordsJp
+} = chordDiagramSectionsFromAlphaTex(cagedAtex);
 
-export { cagedOpenChordsJp, cmajCagedChordsJp };
+export { cagedOpenChordsJp, cmajCagedChordsJp, minorOpenChordsJp, cminCagedChordsJp };
 
-export const jpChordDefinitions = [...cagedOpenChordsJp, ...cmajCagedChordsJp];
+export const jpChordDefinitions = [
+  ...cagedOpenChordsJp,
+  ...cmajCagedChordsJp,
+  ...minorOpenChordsJp,
+  ...cminCagedChordsJp
+];
 
 /** @param {string} name */
 export function jpChordEntryByName(name) {
