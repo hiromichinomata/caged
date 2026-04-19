@@ -60,3 +60,16 @@ body {
   display: block;
 }
 
+.vexflow-host {
+  min-height: 280px;
+}
+
+.vexflow-inner {
+  overflow-x: auto;
+  min-height: 260px;
+}
+
+.vexflow-inner svg {
+  display: block;
+}
+

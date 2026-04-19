@@ -10,7 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@coderline/alphatab": "^1.8.2"
+    "@coderline/alphatab": "^1.8.2",
+    "vexflow": "^5.0.0"
   },
   "devDependencies": {
     "@coderline/alphatab-vite": "^1.8.2",

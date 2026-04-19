@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CAGED (alphaTab)</title>
+    <title>CAGED (VexFlow)</title>
   </head>
   <body>
     <div class="app">
       <div class="header">
         <div class="title">CAGED Open Chords</div>
         <div class="subtitle">
-          コード図は日本式の横指板（上＝1弦）。alphaTab 本体の縦型ダイアグラムは非表示にしています。
+          譜面は AlphaTex（CAGED.atex）を alphaTab でパースし、
+          <strong>VexFlow</strong> で<strong>五線譜＋タブ譜</strong>を表示。コード図は日本式の横指板です。
         </div>
       </div>
       <div
@@ -18,7 +19,7 @@
         class="jp-chord-strip sheet"
         aria-label="日本式コードダイアグラム"
       ></div>
-      <div id="alphaTab" class="sheet" aria-label="alphaTab score"></div>
+      <div id="vexflowScore" class="sheet vexflow-host" aria-label="VexFlow 五線譜"></div>
     </div>
 
     <script type="module" src="/src/main.js"></script>
