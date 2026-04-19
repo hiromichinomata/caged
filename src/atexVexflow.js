@@ -146,6 +146,14 @@ function writtenMidiForStave(note, staff, clefStr) {
   return m;
 }
 
+/** 弦楽器でフレット `x`（ミュート）の音は鳴らさないので、譜面の和音から除く */
+function isAudibleStringNote(n) {
+  if (!n.isStringed) return true;
+  if (n.fret < 0) return false;
+  if (n.isDead) return false;
+  return true;
+}
+
 /**
  * @param {import('@coderline/alphatab').model.Beat} beat
  * @param {import('@coderline/alphatab').model.Staff} staff
@@ -166,7 +174,7 @@ function beatToStaveNote(beat, staff, clefStr) {
     return sn;
   }
 
-  const notes = beat.notes.filter((n) => n.isVisible);
+  const notes = beat.notes.filter((n) => n.isVisible && isAudibleStringNote(n));
   if (notes.length === 0) {
     const sn = new StaveNote({
       keys: ['b/4'],
@@ -206,7 +214,9 @@ function beatToTabNote(beat, nStrings) {
     return new GhostNote({ duration: dur, dots });
   }
 
-  const notes = beat.notes.filter((n) => n.isVisible && n.isStringed);
+  const notes = beat.notes.filter(
+    (n) => n.isVisible && n.isStringed && isAudibleStringNote(n)
+  );
   if (notes.length === 0) {
     return new GhostNote({ duration: dur, dots });
   }
@@ -214,7 +224,7 @@ function beatToTabNote(beat, nStrings) {
   const positions = notes
     .map((n) => ({
       str: alphaStringToVfStr(n.string, nStrings),
-      fret: n.fret < 0 || n.isDead ? 'x' : n.fret
+      fret: n.fret
     }))
     .sort((a, b) => a.str - b.str);
 
