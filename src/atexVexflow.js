@@ -7,6 +7,8 @@
  * 五線の音高: alphaTab の `Note.realValue` は**実音（鳴っている高さ）**。
  * ト音記号のギター五線は慣例で**1オクターブ高く書く**（alphaTab 表示も同様）ため、
  * 弦楽器かつト音記号のときだけ五線用 MIDI に +12 する。タブのフレットは実音に対応したまま。
+ *
+ * 和音記号がある拍は、各音符の右横に**移動ド**（ルート＝ド）を付す（重複音もその都度表示）。
  */
 
 import {
@@ -15,7 +17,9 @@ import {
   AnnotationVerticalJustify,
   BarlineType,
   Formatter,
+  FretHandFinger,
   GhostNote,
+  Modifier,
   Renderer,
   Stave,
   StaveConnector,
@@ -29,6 +33,33 @@ import { importer, model, Settings } from '@coderline/alphatab';
 
 const { ScoreLoader } = importer;
 const { Duration, Clef } = model;
+
+/** 移動ド表記の文字色（`FretHandFinger` は `draw` 内で `applyStyle` しないためサブクラスで着色） */
+const SOLFEGE_FILL = '#2563eb';
+
+/**
+ * 符頭右横テキスト用。親と同じ配置計算のあと `fillStyle` を適用してから描画する。
+ */
+class SolfegeSideLabel extends FretHandFinger {
+  draw() {
+    const ctx = this.checkContext();
+    const note = this.checkAttachedNote();
+    this.setRendered();
+    const start = note.getModifierStartXY(this.position, this.index);
+    let dotX = start.x + this.xOffset;
+    let dotY = start.y + this.yOffset + 5;
+    if (this.position === Modifier.Position.RIGHT) {
+      dotX += 1;
+    } else {
+      super.draw();
+      return;
+    }
+    ctx.save();
+    this.applyStyle(ctx);
+    this.renderText(ctx, dotX, dotY);
+    ctx.restore();
+  }
+}
 
 /** @param {number} midi */
 function midiToKey(midi) {
@@ -125,17 +156,20 @@ function beatToStaveNote(beat, staff, clefStr) {
 
   const notes = beat.notes.filter((n) => n.isVisible);
   if (notes.length === 0) {
-    return new StaveNote({
+    const sn = new StaveNote({
       keys: ['b/4'],
       duration: dur,
       dots,
       type: 'r'
     });
+    addBeatText(sn, beat, staff);
+    return sn;
   }
 
-  const keys = [...new Set(notes.map((n) => midiToKey(writtenMidiForStave(n, staff, clefStr))))].sort((a, b) => {
-    return keyToMidi(a) - keyToMidi(b);
-  });
+  const sortedNotes = [...notes].sort(
+    (a, b) => writtenMidiForStave(a, staff, clefStr) - writtenMidiForStave(b, staff, clefStr)
+  );
+  const keys = sortedNotes.map((n) => midiToKey(writtenMidiForStave(n, staff, clefStr)));
 
   const sn = new StaveNote({
     keys,
@@ -144,6 +178,7 @@ function beatToStaveNote(beat, staff, clefStr) {
     autoStem: true
   });
   addBeatText(sn, beat, staff);
+  addChordSolfegePerNotehead(sn, beat, staff, sortedNotes);
   return sn;
 }
 
@@ -188,6 +223,49 @@ function keyToMidi(key) {
   return (oct + 1) * 12 + idx;
 }
 
+/** @param {number} midi */
+function pitchClass(midi) {
+  return ((midi % 12) + 12) % 12;
+}
+
+/**
+ * 和音記号のルート音（ピッチクラス）。スラッシュコードは分子側のみ。
+ * @param {string} name
+ * @returns {number | null} 0=C … 11=B
+ */
+function parseChordRootPitchClass(name) {
+  if (!name) return null;
+  const head = name.trim().split('/')[0].trim();
+  const m = head.match(/^([A-Ga-g])([#♯b♭]?)/);
+  if (!m) return null;
+  const letter = m[1].toUpperCase();
+  const accRaw = m[2] || '';
+  const acc = accRaw === '#' || accRaw === '♯' ? 1 : accRaw === 'b' || accRaw === '♭' ? -1 : 0;
+  const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[letter];
+  if (base === undefined) return null;
+  return (base + acc + 120) % 12;
+}
+
+/**
+ * @param {string} name 和音名（ルート＋…）
+ */
+function chordIsMinor(name) {
+  const head = name.trim().split('/')[0].replace(/\s+/g, '');
+  return /^[A-G][#♯b♭]?m(?!aj)/i.test(head);
+}
+
+/**
+ * ルートをドとする移動ド（1オクターブ内の半音差）。
+ * @param {number} interval 0..11
+ * @param {{ minor?: boolean }} opts
+ */
+function intervalToJpMovableDo(interval, opts = {}) {
+  const i = ((interval % 12) + 12) % 12;
+  if (opts.minor && i === 3) return '♭ミ';
+  const chromatic = ['ド', 'ド♯', 'レ', 'レ♯', 'ミ', 'ファ', 'ファ♯', 'ソ', 'ソ♯', 'ラ', 'ラ♯', 'シ'];
+  return chromatic[i];
+}
+
 /**
  * @param {StaveNote} sn
  * @param {import('@coderline/alphatab').model.Beat} beat
@@ -206,6 +284,31 @@ function addBeatText(sn, beat, staff) {
     .setVerticalJustification(AnnotationVerticalJustify.TOP)
     .setJustification(AnnotationHorizontalJustify.CENTER);
   sn.addModifier(ann, 0);
+}
+
+/**
+ * 各音符頭の右横に移動ド（ルート＝ド）。`sortedNotes` は `keys` と同じ並び（低い音→高い音）。
+ * @param {StaveNote} sn
+ * @param {import('@coderline/alphatab').model.Beat} beat
+ * @param {import('@coderline/alphatab').model.Staff} staff
+ * @param {import('@coderline/alphatab').model.Note[]} sortedNotes
+ */
+function addChordSolfegePerNotehead(sn, beat, staff, sortedNotes) {
+  if (!beat.chordId || !staff.chords) return;
+  const ch = staff.getChord(beat.chordId);
+  const rootPc = ch?.name != null ? parseChordRootPitchClass(ch.name) : null;
+  if (rootPc === null) return;
+
+  const minor = chordIsMinor(ch.name);
+  for (let i = 0; i < sortedNotes.length; i++) {
+    const n = sortedNotes[i];
+    const pc = pitchClass(n.realValue);
+    const iv = (pc - rootPc + 12) % 12;
+    const label = intervalToJpMovableDo(iv, { minor });
+    const fh = new SolfegeSideLabel(label).setPosition(Modifier.Position.RIGHT).setFont('sans-serif', 9);
+    fh.setStyle({ ...fh.getStyle(), fillStyle: SOLFEGE_FILL });
+    sn.addModifier(fh, i);
+  }
 }
 
 /**
