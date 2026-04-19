@@ -40,8 +40,8 @@ body {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
-.jp-chord-strip {
-  margin-bottom: 16px;
+.score-panel {
+  display: block;
 }
 
 .jp-chord-row {
@@ -67,6 +67,50 @@ body {
 .vexflow-inner {
   overflow-x: auto;
   min-height: 260px;
+}
+
+/** 小節列: 各列の上＝コード図、下＝五線＋タブ */
+.vexflow-measures-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+.measure-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  flex: 0 0 auto;
+}
+
+.measure-diagram {
+  flex: 0 0 auto;
+  line-height: 0;
+  margin-bottom: -4px;
+}
+
+.measure-diagram svg {
+  display: block;
+  max-width: 100%;
+}
+
+.measure-stave-host {
+  flex: 0 0 auto;
+  line-height: 0;
+  margin-top: -8px;
+}
+
+.measure-diagram-fallback {
+  font-size: 12px;
+  font-weight: 600;
+  color: #333;
+  padding: 6px 4px;
+  text-align: center;
+  max-width: 10em;
 }
 
 .vexflow-inner svg {

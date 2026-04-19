@@ -11,15 +11,12 @@
         <div class="title">CAGED Open Chords</div>
         <div class="subtitle">
           譜面は AlphaTex（CAGED.atex）を alphaTab でパースし、
-          <strong>VexFlow</strong> で<strong>五線譜＋タブ譜</strong>を表示。コード図は日本式の横指板です。
+          <strong>VexFlow</strong> で<strong>五線譜＋タブ譜</strong>を表示。各小節の<strong>真上</strong>に、その和音の日本式コード図を並べます。
         </div>
       </div>
-      <div
-        id="jpChordDiagrams"
-        class="jp-chord-strip sheet"
-        aria-label="日本式コードダイアグラム"
-      ></div>
-      <div id="vexflowScore" class="sheet vexflow-host" aria-label="VexFlow 五線譜"></div>
+      <div class="sheet score-panel">
+        <div id="vexflowScore" class="vexflow-host" aria-label="VexFlow 五線譜"></div>
+      </div>
     </div>
 
     <script type="module" src="/src/main.js"></script>

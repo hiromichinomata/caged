@@ -12,8 +12,8 @@ const DEFAULTS = {
   nutX: 26,
   leftGutter: 18,
   rightGutter: 10,
-  topPad: 22,
-  bottomPad: 10
+  topPad: 18,
+  bottomPad: 0
 };
 
 function escapeXml(s) {
@@ -22,6 +22,15 @@ function escapeXml(s) {
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
+}
+
+/** @param {Partial<typeof DEFAULTS>} [options] */
+export function jpChordDiagramOuterSize(options = {}) {
+  const o = { ...DEFAULTS, ...options };
+  const boardW = o.nutX + o.fretCount * o.fretWidth + o.rightGutter;
+  const width = o.leftGutter + boardW;
+  const height = o.topPad + 6 * o.stringGap + o.bottomPad;
+  return { width, height };
 }
 
 export function createJpChordDiagramSvg(name, frets, options = {}) {
@@ -89,7 +98,7 @@ export function createJpChordDiagramSvg(name, frets, options = {}) {
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-label="コード ${title}">
   <rect x="0" y="0" width="${width}" height="${height}" fill="#fafafa" rx="4" />
-  <text x="${width / 2}" y="14" text-anchor="middle" font-size="13" font-weight="700" fill="#111">${title}</text>
+  <text x="${width / 2}" y="12" text-anchor="middle" font-size="13" font-weight="700" fill="#111">${title}</text>
   ${lines.join('\n  ')}
   ${markers.join('\n  ')}
 </svg>`;
@@ -128,3 +137,17 @@ export const cmajCagedChordsJp = [
   { name: 'CのEフォーム', frets: [8, 8, 9, 10, 10, 8] },
   { name: 'CのDフォーム', frets: [8, 8, 10, 10, -1, -1] }
 ];
+
+export const jpChordDefinitions = [...cagedOpenChordsJp, ...cmajCagedChordsJp];
+
+/** @param {string} name */
+export function jpChordEntryByName(name) {
+  return jpChordDefinitions.find((c) => c.name === name) ?? null;
+}
+
+/** @param {number[]} frets */
+export function jpDiagramOptionsForFrets(frets) {
+  const maxFret = Math.max(0, ...frets.filter((f) => f > 0));
+  if (maxFret <= 5) return {};
+  return { fretCount: Math.min(15, maxFret + 1), fretWidth: 10 };
+}

@@ -10,6 +10,7 @@
  *
  * 和音記号がある拍は、各音符の右横に**固定ド**（C＝ドの絶対音）を付す（重複音もその都度表示）。
  * 臨時記号は `Accidental.applyAccidentals`（調は C／AlphaTex に調号がない前提）で付与する。
+ * 各小節は横一列の列として、**その小節の和音名に対応する日本式コード図**を五線・タブの直上に置く。
  */
 
 import {
@@ -32,6 +33,12 @@ import {
   VoiceMode
 } from 'vexflow';
 import { importer, model, Settings } from '@coderline/alphatab';
+import {
+  createJpChordDiagramSvg,
+  jpChordDiagramOuterSize,
+  jpChordEntryByName,
+  jpDiagramOptionsForFrets
+} from './jpChordDiagrams.js';
 
 const { ScoreLoader } = importer;
 const { Duration, Clef } = model;
@@ -304,6 +311,25 @@ function resolveStaves(track) {
 }
 
 /**
+ * 小節の先頭付近の和音名（コードダイアグラム用）。
+ * @param {import('@coderline/alphatab').model.Bar} stdBar
+ * @param {import('@coderline/alphatab').model.Staff} stdStaff
+ */
+function primaryChordLabelForBar(stdBar, stdStaff) {
+  const v0 = stdBar?.voices?.[0];
+  if (!v0?.beats?.length) return null;
+  for (const beat of v0.beats) {
+    if (beat.isRest || beat.isEmpty) continue;
+    if (beat.text) return beat.text.trim();
+    if (beat.chordId && stdStaff.chords) {
+      const ch = stdStaff.getChord(beat.chordId);
+      if (ch?.name) return ch.name.trim();
+    }
+  }
+  return null;
+}
+
+/**
  * @param {HTMLElement} container
  * @param {string} tex AlphaTex ソース
  */
@@ -312,7 +338,7 @@ export async function renderAtexWithVexflow(container, tex) {
 
   container.innerHTML = '';
   const inner = document.createElement('div');
-  inner.className = 'vexflow-inner';
+  inner.className = 'vexflow-inner vexflow-measures-row';
   container.appendChild(inner);
 
   let score;
@@ -341,17 +367,11 @@ export async function renderAtexWithVexflow(container, tex) {
   const measureWidth = 168;
   const leftMargin = 20;
   const barCount = stdStaff.bars.length;
-  const totalW = leftMargin + barCount * measureWidth + 40;
 
-  const yTop = 36;
-  const yTab = 118;
-  const renderH = showTab ? 280 : 220;
-
-  const renderer = new Renderer(inner, Renderer.Backends.SVG);
-  renderer.resize(totalW, renderH);
-  const ctx = renderer.getContext();
-
-  let x = leftMargin;
+  /** 小さいほどコード図に近づく（上の注釈・拍のテキスト用に最低限だけ確保） */
+  const yTop = 22;
+  const yTab = yTop + 82;
+  const renderH = showTab ? 268 : 210;
 
   for (let bi = 0; bi < barCount; bi++) {
     const stdBar = stdStaff.bars[bi];
@@ -363,6 +383,42 @@ export async function renderAtexWithVexflow(container, tex) {
     const mb = stdBar.masterBar;
     const timeStr = `${mb.timeSignatureNumerator}/${mb.timeSignatureDenominator}`;
     const clefStr = clefToVf(stdBar.clef ?? stdStaff.bars[0]?.clef ?? Clef.G2);
+
+    const col = document.createElement('div');
+    col.className = 'measure-stack';
+
+    const chordName = primaryChordLabelForBar(stdBar, stdStaff);
+    const entry = chordName ? jpChordEntryByName(chordName) : null;
+    const diagramEl = document.createElement('div');
+    diagramEl.className = 'measure-diagram';
+    if (entry) {
+      const dOpts = jpDiagramOptionsForFrets(entry.frets);
+      diagramEl.innerHTML = createJpChordDiagramSvg(entry.name, entry.frets, dOpts);
+    } else if (chordName) {
+      const fb = document.createElement('div');
+      fb.className = 'measure-diagram-fallback';
+      fb.textContent = chordName;
+      diagramEl.appendChild(fb);
+    }
+    col.appendChild(diagramEl);
+
+    const staveHost = document.createElement('div');
+    staveHost.className = 'measure-stave-host';
+    col.appendChild(staveHost);
+    inner.appendChild(col);
+
+    const staveExtentW = leftMargin + measureWidth + 28;
+    let colW = staveExtentW;
+    if (entry) {
+      colW = Math.max(staveExtentW, jpChordDiagramOuterSize(jpDiagramOptionsForFrets(entry.frets)).width);
+    } else if (chordName) {
+      colW = Math.max(staveExtentW, 88);
+    }
+
+    const mini = new Renderer(staveHost, Renderer.Backends.SVG);
+    mini.resize(colW, renderH);
+    const ctx = mini.getContext();
+    const x = leftMargin;
 
     const stave = new Stave(x, yTop, measureWidth);
     if (bi === 0) {
@@ -418,7 +474,6 @@ export async function renderAtexWithVexflow(container, tex) {
     } else {
       if (stdTickables.length === 0) {
         stave.setContext(ctx).draw();
-        x += measureWidth;
         continue;
       }
       const vfVoice = new Voice(timeStr).setMode(VoiceMode.SOFT).addTickables(stdTickables);
@@ -427,7 +482,5 @@ export async function renderAtexWithVexflow(container, tex) {
       stave.setContext(ctx).draw();
       vfVoice.setContext(ctx).setStave(stave).drawWithStyle();
     }
-
-    x += measureWidth;
   }
 }
