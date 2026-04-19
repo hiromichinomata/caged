@@ -65,17 +65,23 @@ body {
 }
 
 .vexflow-inner {
-  overflow-x: auto;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: visible;
   min-height: 260px;
 }
 
-/** 小節列: 各列の上＝コード図、下＝五線＋タブ */
+/**
+ * 小節は常に横 5 列（CAGED の 5 小節が 1 行に収まる）。
+ * 列幅は JS（vexflow の mini.resize）と揃えるため column-gap は 4px 固定。
+ */
 .vexflow-measures-row {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: flex-end;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  column-gap: 4px;
+  row-gap: 12px;
+  align-items: end;
   padding: 2px 0;
 }
 
@@ -84,7 +90,9 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 0;
-  flex: 0 0 auto;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .measure-diagram {
@@ -99,9 +107,15 @@ body {
 }
 
 .measure-stave-host {
-  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
   line-height: 0;
   margin-top: -8px;
+}
+
+.measure-stave-host svg {
+  max-width: 100%;
+  height: auto;
 }
 
 .measure-diagram-fallback {

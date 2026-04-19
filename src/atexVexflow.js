@@ -336,6 +336,11 @@ function primaryChordLabelForBar(stdBar, stdStaff) {
 export async function renderAtexWithVexflow(container, tex) {
   await document.fonts.ready;
 
+  if (container._vexflowResizeRo) {
+    container._vexflowResizeRo.disconnect();
+    container._vexflowResizeRo = undefined;
+  }
+
   container.innerHTML = '';
   const inner = document.createElement('div');
   inner.className = 'vexflow-inner vexflow-measures-row';
@@ -364,8 +369,28 @@ export async function renderAtexWithVexflow(container, tex) {
   const showTab = tabStaff?.showTablature ?? false;
   const nStrings = stringCountForStaff(tabStaff ?? stdStaff);
 
-  const measureWidth = 168;
-  const leftMargin = 20;
+  /** 譜面グリッドの列数（`style.css` の `repeat(5, …)` と一致） */
+  const MEASURES_PER_ROW = 5;
+  /** `style.css` の `.vexflow-measures-row { column-gap }` と同じ値にすること */
+  const GRID_COL_GAP_PX = 4;
+
+  const rectW = container.getBoundingClientRect().width;
+  const layoutW =
+    rectW > 1
+      ? rectW
+      : typeof window !== 'undefined'
+        ? Math.min(window.innerWidth - 96, 1040)
+        : 900;
+  const hostW = Math.max(280, layoutW);
+  const colBudget = Math.floor(
+    (hostW - (MEASURES_PER_ROW - 1) * GRID_COL_GAP_PX) / MEASURES_PER_ROW
+  );
+
+  const leftMargin =
+    colBudget >= 130 ? 20 : Math.max(6, Math.floor(colBudget * 0.12));
+  const staveRightPad =
+    colBudget >= 130 ? 28 : Math.max(6, Math.floor(colBudget * 0.14));
+  const measureWidth = Math.max(24, colBudget - leftMargin - staveRightPad);
   const barCount = stdStaff.bars.length;
 
   /** 小さいほどコード図に近づく（上の注釈・拍のテキスト用に最低限だけ確保） */
@@ -407,16 +432,8 @@ export async function renderAtexWithVexflow(container, tex) {
     col.appendChild(staveHost);
     inner.appendChild(col);
 
-    const staveExtentW = leftMargin + measureWidth + 28;
-    let colW = staveExtentW;
-    if (entry) {
-      colW = Math.max(staveExtentW, jpChordDiagramOuterSize(jpDiagramOptionsForFrets(entry.frets)).width);
-    } else if (chordName) {
-      colW = Math.max(staveExtentW, 88);
-    }
-
     const mini = new Renderer(staveHost, Renderer.Backends.SVG);
-    mini.resize(colW, renderH);
+    mini.resize(colBudget, renderH);
     const ctx = mini.getContext();
     const x = leftMargin;
 
@@ -482,5 +499,17 @@ export async function renderAtexWithVexflow(container, tex) {
       stave.setContext(ctx).draw();
       vfVoice.setContext(ctx).setStave(stave).drawWithStyle();
     }
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    let resizeT = 0;
+    const ro = new ResizeObserver(() => {
+      clearTimeout(resizeT);
+      resizeT = window.setTimeout(() => {
+        void renderAtexWithVexflow(container, tex);
+      }, 120);
+    });
+    ro.observe(container);
+    container._vexflowResizeRo = ro;
   }
 }
