@@ -40,3 +40,23 @@ body {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
+.jp-chord-strip {
+  margin-bottom: 16px;
+}
+
+.jp-chord-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+
+.jp-chord-cell {
+  flex: 0 0 auto;
+}
+
+.jp-chord-cell svg {
+  display: block;
+}
+
