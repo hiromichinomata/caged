@@ -5,6 +5,8 @@
  * @param {number[]} frets 長さ6。1弦（高音弦）から順。0=オープン、-1=ミュート
  */
 
+import cagedAtex from '../CAGED.atex?raw';
+
 const DEFAULTS = {
   fretCount: 5,
   fretWidth: 18,
@@ -120,23 +122,60 @@ export function renderJpChordRow(container, chords, rowOptions = {}) {
   }
 }
 
-/** CAGED.atex の \chord 定義と同じ押弦（1弦→6弦） */
-export const cagedOpenChordsJp = [
-  { name: 'C', frets: [0, 1, 0, 2, 3, -1] },
-  { name: 'A', frets: [0, 2, 2, 2, 0, -1] },
-  { name: 'G', frets: [3, 0, 0, 0, 2, 3] },
-  { name: 'E', frets: [0, 0, 1, 2, 2, 0] },
-  { name: 'D', frets: [2, 3, 2, 0, -1, -1] }
-];
+/** AlphaTex の `\chord ("名" 1弦…6弦)`（`x`＝ミュート）を出現順で列挙する */
+const ATEX_CHORD_RE =
+  /\\chord\s*\(\s*"([^"]*)"\s+((?:x|\d+)\s+(?:x|\d+)\s+(?:x|\d+)\s+(?:x|\d+)\s+(?:x|\d+)\s+(?:x|\d+))\s*\)/gi;
 
-/** C major の CAGED 各フォーム（CAGED.atex の後半と一致） */
-export const cmajCagedChordsJp = [
-  { name: 'CのCフォーム', frets: [0, 1, 0, 2, 3, -1] },
-  { name: 'CのAフォーム', frets: [3, 5, 5, 5, 3, -1] },
-  { name: 'CのGフォーム', frets: [8, 5, 5, 5, 7, 8] },
-  { name: 'CのEフォーム', frets: [8, 8, 9, 10, 10, 8] },
-  { name: 'CのDフォーム', frets: [12, 13, 12, 10, -1, -1] }
-];
+/** `CAGED.atex` 内の `// C major …` より前をオープン、以降を C major CAGED とみなす */
+const ATEX_CMAJ_SECTION = /\/\/\s*C major\b/i;
+
+/**
+ * @param {string} tex
+ * @returns {{ name: string, frets: number[], index: number }[]}
+ */
+function parseChordFretRowsFromAlphaTex(tex) {
+  const out = [];
+  let m;
+  ATEX_CHORD_RE.lastIndex = 0;
+  while ((m = ATEX_CHORD_RE.exec(tex)) !== null) {
+    const name = m[1];
+    const parts = m[2].trim().split(/\s+/);
+    if (parts.length !== 6) continue;
+    const frets = parts.map((p) => {
+      const t = p.trim().toLowerCase();
+      if (t === 'x') return -1;
+      const n = Number.parseInt(t, 10);
+      if (!Number.isFinite(n)) {
+        throw new Error(`AlphaTex \\chord "${name}" のフレットが不正です: ${p}`);
+      }
+      return n;
+    });
+    out.push({ name, frets, index: m.index });
+  }
+  return out;
+}
+
+/**
+ * @param {string} tex
+ * @returns {{ open: { name: string, frets: number[] }[], cmaj: { name: string, frets: number[] }[] }}
+ */
+export function chordDiagramSectionsFromAlphaTex(tex) {
+  const splitM = tex.match(ATEX_CMAJ_SECTION);
+  const splitPos = splitM?.index ?? tex.length;
+  const open = [];
+  const cmaj = [];
+  for (const row of parseChordFretRowsFromAlphaTex(tex)) {
+    const { index, ...ch } = row;
+    if (index < splitPos) open.push(ch);
+    else cmaj.push(ch);
+  }
+  return { open, cmaj };
+}
+
+const { open: cagedOpenChordsJp, cmaj: cmajCagedChordsJp } =
+  chordDiagramSectionsFromAlphaTex(cagedAtex);
+
+export { cagedOpenChordsJp, cmajCagedChordsJp };
 
 export const jpChordDefinitions = [...cagedOpenChordsJp, ...cmajCagedChordsJp];
 
