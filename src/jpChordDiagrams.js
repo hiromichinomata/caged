@@ -135,7 +135,7 @@ export const cmajCagedChordsJp = [
   { name: 'CのAフォーム', frets: [3, 5, 5, 5, 3, -1] },
   { name: 'CのGフォーム', frets: [8, 5, 5, 5, 7, 8] },
   { name: 'CのEフォーム', frets: [8, 8, 9, 10, 10, 8] },
-  { name: 'CのDフォーム', frets: [8, 8, 10, 10, -1, -1] }
+  { name: 'CのDフォーム', frets: [12, 13, 12, 10, -1, -1] }
 ];
 
 export const jpChordDefinitions = [...cagedOpenChordsJp, ...cmajCagedChordsJp];
