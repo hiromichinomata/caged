@@ -8,7 +8,7 @@
  * ト音記号のギター五線は慣例で**1オクターブ高く書く**（alphaTab 表示も同様）ため、
  * 弦楽器かつト音記号のときだけ五線用 MIDI に +12 する。タブのフレットは実音に対応したまま。
  *
- * 和音記号がある拍は、各音符の右横に**移動ド**（ルート＝ド）を付す（重複音もその都度表示）。
+ * 和音記号がある拍は、各音符の右横に**固定ド**（C＝ドの絶対音）を付す（重複音もその都度表示）。
  */
 
 import {
@@ -34,7 +34,7 @@ import { importer, model, Settings } from '@coderline/alphatab';
 const { ScoreLoader } = importer;
 const { Duration, Clef } = model;
 
-/** 移動ド表記の文字色（`FretHandFinger` は `draw` 内で `applyStyle` しないためサブクラスで着色） */
+/** 固定ド表記の文字色（`FretHandFinger` は `draw` 内で `applyStyle` しないためサブクラスで着色） */
 const SOLFEGE_FILL = '#2563eb';
 
 /**
@@ -229,39 +229,11 @@ function pitchClass(midi) {
 }
 
 /**
- * 和音記号のルート音（ピッチクラス）。スラッシュコードは分子側のみ。
- * @param {string} name
- * @returns {number | null} 0=C … 11=B
+ * 固定ド（C＝ド）。実音のピッチクラスから半音階名を返す。
+ * @param {number} pc ピッチクラス 0=C … 11=B
  */
-function parseChordRootPitchClass(name) {
-  if (!name) return null;
-  const head = name.trim().split('/')[0].trim();
-  const m = head.match(/^([A-Ga-g])([#♯b♭]?)/);
-  if (!m) return null;
-  const letter = m[1].toUpperCase();
-  const accRaw = m[2] || '';
-  const acc = accRaw === '#' || accRaw === '♯' ? 1 : accRaw === 'b' || accRaw === '♭' ? -1 : 0;
-  const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[letter];
-  if (base === undefined) return null;
-  return (base + acc + 120) % 12;
-}
-
-/**
- * @param {string} name 和音名（ルート＋…）
- */
-function chordIsMinor(name) {
-  const head = name.trim().split('/')[0].replace(/\s+/g, '');
-  return /^[A-G][#♯b♭]?m(?!aj)/i.test(head);
-}
-
-/**
- * ルートをドとする移動ド（1オクターブ内の半音差）。
- * @param {number} interval 0..11
- * @param {{ minor?: boolean }} opts
- */
-function intervalToJpMovableDo(interval, opts = {}) {
-  const i = ((interval % 12) + 12) % 12;
-  if (opts.minor && i === 3) return '♭ミ';
+function pitchClassToJpFixedDo(pc) {
+  const i = ((pc % 12) + 12) % 12;
   const chromatic = ['ド', 'ド♯', 'レ', 'レ♯', 'ミ', 'ファ', 'ファ♯', 'ソ', 'ソ♯', 'ラ', 'ラ♯', 'シ'];
   return chromatic[i];
 }
@@ -287,7 +259,7 @@ function addBeatText(sn, beat, staff) {
 }
 
 /**
- * 各音符頭の右横に移動ド（ルート＝ド）。`sortedNotes` は `keys` と同じ並び（低い音→高い音）。
+ * 各音符頭の右横に固定ド（C＝ド）。`sortedNotes` は `keys` と同じ並び（低い音→高い音）。
  * @param {StaveNote} sn
  * @param {import('@coderline/alphatab').model.Beat} beat
  * @param {import('@coderline/alphatab').model.Staff} staff
@@ -295,16 +267,12 @@ function addBeatText(sn, beat, staff) {
  */
 function addChordSolfegePerNotehead(sn, beat, staff, sortedNotes) {
   if (!beat.chordId || !staff.chords) return;
-  const ch = staff.getChord(beat.chordId);
-  const rootPc = ch?.name != null ? parseChordRootPitchClass(ch.name) : null;
-  if (rootPc === null) return;
+  if (!staff.getChord(beat.chordId)) return;
 
-  const minor = chordIsMinor(ch.name);
   for (let i = 0; i < sortedNotes.length; i++) {
     const n = sortedNotes[i];
     const pc = pitchClass(n.realValue);
-    const iv = (pc - rootPc + 12) % 12;
-    const label = intervalToJpMovableDo(iv, { minor });
+    const label = pitchClassToJpFixedDo(pc);
     const fh = new SolfegeSideLabel(label).setPosition(Modifier.Position.RIGHT).setFont('sans-serif', 9);
     fh.setStyle({ ...fh.getStyle(), fillStyle: SOLFEGE_FILL });
     sn.addModifier(fh, i);
