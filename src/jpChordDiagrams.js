@@ -95,15 +95,18 @@ export function createJpChordDiagramSvg(name, frets, options = {}) {
 </svg>`;
 }
 
-/** @param {{ name: string, frets: number[] }[]} chords */
-export function renderJpChordRow(container, chords) {
+/**
+ * @param {{ name: string, frets: number[] }[]} chords
+ * @param {Partial<typeof DEFAULTS>} [rowOptions] 列全体に共通の指板幅（高把位の和音向けに fretCount を広げる等）
+ */
+export function renderJpChordRow(container, chords, rowOptions = {}) {
   container.innerHTML = '';
   container.classList.add('jp-chord-row');
 
   for (const ch of chords) {
     const wrap = document.createElement('div');
     wrap.className = 'jp-chord-cell';
-    wrap.innerHTML = createJpChordDiagramSvg(ch.name, ch.frets);
+    wrap.innerHTML = createJpChordDiagramSvg(ch.name, ch.frets, rowOptions);
     container.appendChild(wrap);
   }
 }
@@ -115,4 +118,13 @@ export const cagedOpenChordsJp = [
   { name: 'G', frets: [3, 0, 0, 0, 2, 3] },
   { name: 'E', frets: [0, 0, 1, 2, 2, 0] },
   { name: 'D', frets: [2, 3, 2, 0, -1, -1] }
+];
+
+/** C major の CAGED 各フォーム（CAGED.atex の後半と一致） */
+export const cmajCagedChordsJp = [
+  { name: 'CのCフォーム', frets: [0, 1, 0, 2, 3, -1] },
+  { name: 'CのAフォーム', frets: [3, 5, 5, 5, 3, -1] },
+  { name: 'CのGフォーム', frets: [8, 5, 5, 5, 7, 8] },
+  { name: 'CのEフォーム', frets: [8, 8, 9, 10, 10, 8] },
+  { name: 'CのDフォーム', frets: [8, 8, 10, 10, -1, -1] }
 ];
