@@ -261,6 +261,48 @@ function pitchClassToJpFixedDo(pc) {
 }
 
 /**
+ * コード名から短調ルートのピッチクラスを得る（例: Cm, CmのGmフォーム → 0）。長調は null。
+ * @param {string} chordName
+ * @returns {number | null}
+ */
+function minorChordRootPc(chordName) {
+  const stem = chordName.split('の')[0].split('/')[0].trim();
+  const mm = stem.match(/^([A-Ga-g])([#♯♭b]?)m(?!aj)/i);
+  if (!mm) return null;
+  const letter = mm[1].toUpperCase();
+  const acc = mm[2] || '';
+  const base = { A: 9, B: 11, C: 0, D: 2, E: 4, F: 5, G: 7 }[letter];
+  if (base === undefined) return null;
+  let rootPc = base;
+  if (acc === '#' || acc === '♯') rootPc = (rootPc + 1) % 12;
+  if (acc === 'b' || acc === '♭') rootPc = (rootPc + 11) % 12;
+  return rootPc;
+}
+
+/**
+ * 短3度の絶対ピッチクラスに対し、固定ドで「ミ♭」「シ♭」のようにフラット表記を優先する。
+ * @param {number} rootPc 0..11
+ */
+function minorThirdJpFixedDo(rootPc) {
+  /** ルート別・短3度の固定ド表記（C→ミ♭, G→シ♭ …） */
+  const labels = [
+    'ミ♭',
+    'ミ',
+    'ファ',
+    'ファ♯',
+    'ソ',
+    'ラ♭',
+    'ラ',
+    'シ♭',
+    'シ',
+    'ド',
+    'レ♭',
+    'レ'
+  ];
+  return labels[((rootPc % 12) + 12) % 12];
+}
+
+/**
  * @param {StaveNote} sn
  * @param {import('@coderline/alphatab').model.Beat} beat
  * @param {import('@coderline/alphatab').model.Staff} staff
@@ -289,12 +331,20 @@ function addBeatText(sn, beat, staff) {
  */
 function addChordSolfegePerNotehead(sn, beat, staff, sortedNotes) {
   if (!beat.chordId || !staff.chords) return;
-  if (!staff.getChord(beat.chordId)) return;
+  const ch = staff.getChord(beat.chordId);
+  if (!ch?.name) return;
+
+  const minorRootPc = minorChordRootPc(ch.name);
+  const thirdPc =
+    minorRootPc === null ? null : (minorRootPc + 3) % 12;
 
   for (let i = 0; i < sortedNotes.length; i++) {
     const n = sortedNotes[i];
     const pc = pitchClass(n.realValue);
-    const label = pitchClassToJpFixedDo(pc);
+    const label =
+      minorRootPc !== null && thirdPc !== null && pc === thirdPc
+        ? minorThirdJpFixedDo(minorRootPc)
+        : pitchClassToJpFixedDo(pc);
     const fh = new SolfegeSideLabel(label).setPosition(Modifier.Position.RIGHT).setFont('sans-serif', 9);
     fh.setStyle({ ...fh.getStyle(), fillStyle: SOLFEGE_FILL });
     sn.addModifier(fh, i);
